@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>알바 근무표 · 급여 계산기</title>
+<script src="license-config.js"></script>
+<style id="pageStyle"></style>
+<style>
+  :root { --main:#2F5597; --bg:#F4F6FA; --line:#E1E6EF; --red:#D93025; --green:#2E7D32; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--bg); color:#222; font-size:14px; }
+  button { font:inherit; cursor:pointer; border:1px solid var(--main); background:var(--main); color:#fff; border-radius:6px; padding:7px 14px; }
+  button.ghost { background:#fff; color:var(--main); }
+  button.danger { background:#fff; color:var(--red); border-color:var(--red); }
+  button.sm { padding:3px 9px; font-size:12px; }
+  input, select, textarea { font:inherit; border:1px solid #C9D1DF; border-radius:6px; padding:7px 8px; background:#fff; min-width:0; }
+  .hidden { display:none !important; }
+  .sp { flex:1; }
+  .red { color:var(--red); }
+
+  /* 라이선스 */
+  #gate { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .gate-card { background:#fff; border-radius:14px; box-shadow:0 6px 30px rgba(0,0,0,.08); padding:36px; width:100%; max-width:460px; text-align:center; }
+  .gate-card h1 { color:var(--main); margin:0 0 6px; font-size:24px; }
+  .gate-card p { color:#666; margin:0 0 22px; line-height:1.6; }
+  .gate-card input { width:100%; padding:12px; font-family:Consolas,monospace; font-size:13px; }
+  .gate-card button { width:100%; margin-top:12px; padding:12px; font-size:15px; }
+  #gateMsg { color:var(--red); min-height:20px; margin-top:12px; font-size:13px; }
+
+  /* 앱 */
+  header { background:var(--main); color:#fff; padding:12px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  header h1 { font-size:18px; margin:0; }
+  .tabs button { background:transparent; border-color:rgba(255,255,255,.5); margin-left:4px; }
+  .tabs button.on { background:#fff; color:var(--main); }
+  main { padding:16px 20px; max-width:1400px; margin:0 auto; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .toolbar .lbl { font-size:18px; font-weight:bold; min-width:220px; text-align:center; }
+  .panel { background:#fff; border-radius:10px; padding:14px 16px; border:1px solid var(--line); margin-bottom:12px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; color:var(--main); display:flex; align-items:center; gap:8px; }
+  .panel label { display:block; font-size:12px; color:#555; margin-bottom:8px; }
+  .panel label > input:not([type=checkbox]), .panel label > select { display:block; width:100%; margin-top:3px; font-size:14px; color:#222; }
+  .hint { color:#777; font-size:12px; line-height:1.6; margin:6px 0 0; }
+  .empty { color:#999; text-align:center; padding:26px; }
+  .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:12px; }
+  .card { background:#fff; border-radius:10px; padding:12px 16px; border:1px solid var(--line); }
+  .card .l { color:#777; font-size:12px; }
+  .card .v { font-size:20px; font-weight:bold; margin-top:4px; }
+  .notice { background:#FFF7E0; border:1px solid #F0D58A; color:#7A5B00; border-radius:8px; padding:9px 14px; margin-bottom:12px; font-size:13px; }
+  .warn { color:var(--red); font-size:12px; font-weight:bold; }
+
+  /* 근무표 */
+  .gwrap { overflow-x:auto; }
+  table.grid { width:100%; border-collapse:collapse; background:#fff; table-layout:fixed; min-width:980px; }
+  table.grid th, table.grid td { border:1px solid var(--line); vertical-align:top; }
+  table.grid thead th { background:var(--main); color:#fff; font-weight:normal; padding:6px 4px; font-size:13px; }
+  table.grid thead th.sat { background:#3E6BB8; } table.grid thead th.sun { background:#B8433E; }
+  table.grid thead th.td { box-shadow:inset 0 -4px 0 #FFD54F; }
+  table.grid col.c0 { width:130px; } table.grid col.cw { width:96px; }
+  td.who { padding:8px; font-weight:bold; background:#FAFBFD; }
+  td.who i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  td.who small { display:block; font-weight:normal; color:#777; margin-top:2px; }
+  td.cell { padding:4px; height:66px; cursor:pointer; position:relative; }
+  td.cell:hover { background:#F5F8FD; }
+  td.cell .add { position:absolute; right:3px; bottom:3px; color:#AAB4C5; font-size:16px; line-height:1; display:none; }
+  td.cell:hover .add { display:block; }
+  .chip { border-radius:5px; padding:3px 6px; font-size:12px; margin-bottom:3px; color:#fff; line-height:1.35; cursor:pointer; }
+  .chip small { opacity:.9; }
+  .chip.absent { background:#fff !important; color:var(--red); border:1px dashed var(--red); text-decoration:line-through; }
+  td.wk { padding:6px; text-align:center; font-size:13px; background:#FAFBFD; }
+  .badge { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; margin-top:4px; }
+  .badge.ok { background:#E3F1E5; color:var(--green); } .badge.no { background:#F1F1F1; color:#888; } .badge.x { background:#FDE8E7; color:var(--red); }
+  table.grid tfoot td { background:#F0F3F9; font-size:12px; text-align:center; padding:6px 4px; }
+  .print-title { display:none; }
+
+  /* 표 */
+  table.list { width:100%; border-collapse:collapse; font-size:13px; }
+  table.list th { background:var(--main); color:#fff; padding:7px 6px; font-weight:normal; white-space:nowrap; }
+  table.list td { border-bottom:1px solid var(--line); padding:6px; }
+  table.list td.n { text-align:right; white-space:nowrap; }
+  table.list tr.sum td { font-weight:bold; background:#F0F3F9; }
+
+  /* 직원 */
+  .srow { border:1px solid var(--line); border-radius:8px; padding:10px 12px 4px; margin-bottom:10px; }
+  .srow .top { display:grid; grid-template-columns:1.2fr 1fr 1fr 1fr 1fr 60px auto; gap:8px; align-items:end; }
+  .srow .pat { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-top:6px; }
+  .srow .pat label { font-size:11px; }
+  .srow input[type=color] { padding:2px; height:36px; width:100%; }
+
+  /* 모달 */
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .mcard { background:#fff; border-radius:12px; padding:20px 22px; width:100%; max-width:440px; max-height:95vh; overflow:auto; }
+  .mcard h2 { margin:0 0 14px; font-size:18px; color:var(--main); }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mbtns { display:flex; gap:6px; margin-top:8px; align-items:center; }
+  #sCalc { background:#F0F3F9; border-radius:6px; padding:8px 10px; font-size:13px; margin:4px 0 8px; }
+
+  /* 급여명세서 */
+  #slipModal .mcard { max-width:860px; padding:0; background:#E9EDF3; }
+  #slipModal .sbar { display:flex; gap:8px; padding:12px 16px; background:#fff; position:sticky; top:0; border-bottom:1px solid var(--line); }
+  .slip { background:#fff; margin:16px auto; width:760px; max-width:calc(100% - 24px); padding:36px 40px; color:#111; font-size:13px; }
+  .slip h1 { text-align:center; font-size:26px; letter-spacing:8px; margin:0 0 4px; }
+  .slip .sub { text-align:center; color:#444; margin-bottom:18px; }
+  .slip table { width:100%; border-collapse:collapse; margin-bottom:12px; }
+  .slip th, .slip td { border:1px solid #555; padding:6px 8px; }
+  .slip th { background:#EEF2F8; font-weight:normal; text-align:left; white-space:nowrap; }
+  .slip td.n { text-align:right; white-space:nowrap; }
+  .slip .tot td, .slip .tot th { font-weight:bold; background:#DCE4F2; }
+  .slip .net { font-size:17px; }
+  .slip .foot { color:#555; font-size:11.5px; line-height:1.6; margin-top:10px; }
+  .slip h3 { font-size:14px; margin:16px 0 6px; }
+
+  @media (max-width:900px) { .cards { grid-template-columns:repeat(2,1fr); } .srow .top { grid-template-columns:1fr 1fr; } .srow .pat { grid-template-columns:repeat(4,1fr); } main { padding:12px; } }
+  @media print {
+    body { background:#fff; }
+    #gate, header, .toolbar, .hint, .notice, .modal .sbar, #tab-pay, #tab-staff, #tab-settings, #shiftModal { display:none !important; }
+    main { padding:0; max-width:none; }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body[data-print=grid] #slipModal { display:none !important; }
+    body[data-print=grid] #tab-grid { display:block !important; }
+    body[data-print=grid] .print-title { display:block; font-size:18px; margin:0 0 8px; }
+    body[data-print=grid] .gwrap { overflow:visible; }
+    body[data-print=grid] table.grid { min-width:0; }
+    body[data-print=grid] td.cell .add { display:none !important; }
+    body[data-print=slip] #app > main > section { display:none !important; }
+    body[data-print=slip] #slipModal { position:static; background:none; padding:0; display:block; }
+    body[data-print=slip] #slipModal .mcard { max-width:none; max-height:none; overflow:visible; background:#fff; border-radius:0; }
+    body[data-print=slip] .slip { margin:0; width:auto; max-width:none; padding:0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ 라이선스 입력 ============ -->
+<div id="gate" class="hidden">
+  <div class="gate-card">
+    <h1>알바 근무표 · 급여 계산기</h1>
+    <p>구매 시 받은 <b>라이선스 키</b>를 입력해 주세요.<br>한 번 입력하면 이 브라우저에서는 다시 묻지 않아요.</p>
+    <input id="keyInput" placeholder="라이선스 키 붙여넣기" autocomplete="off" spellcheck="false">
+    <button id="keyBtn">확인</button>
+    <div id="gateMsg"></div>
+  </div>
+</div>
+
+<!-- ============ 앱 ============ -->
+<div id="app" class="hidden">
+  <header>
+    <h1 id="hTitle">알바 근무표 · 급여 계산기</h1>
+    <div class="tabs">
+      <button data-tab="grid" class="on">근무표</button>
+      <button data-tab="pay">급여 계산</button>
+      <button data-tab="staff">직원</button>
+      <button data-tab="settings">설정</button>
+    </div>
+  </header>
+  <main>
+    <!-- 근무표 -->
+    <section id="tab-grid">
+      <div class="toolbar">
+        <button class="ghost" id="wPrev">◀ 이전 주</button>
+        <span class="lbl" id="wLabel"></span>
+        <button class="ghost" id="wNext">다음 주 ▶</button>
+        <button class="ghost" id="wToday">이번 주</button>
+        <span class="sp"></span>
+        <button class="ghost" id="wFill">기본 스케줄로 채우기</button>
+        <button class="ghost" id="wCopy">지난주 복사</button>
+        <button class="danger" id="wClear">이번 주 비우기</button>
+        <button id="wPrint">인쇄 · PDF</button>
+      </div>
+      <h1 class="print-title" id="gridTitle"></h1>
+      <div class="gwrap" id="gridBox"></div>
+      <p class="hint">칸을 누르면 근무를 추가하고, 근무를 누르면 수정·결근 처리할 수 있어요. 오른쪽 '주휴'는 그 주 소정근로시간 15시간 이상 + 결근 없음일 때 O로 표시돼요.<br>
+        자정을 넘기는 근무(예: 22:00~02:00)는 시작한 날짜에 입력하세요.</p>
+    </section>
+
+    <!-- 급여 -->
+    <section id="tab-pay" class="hidden">
+      <div class="toolbar">
+        <button class="ghost" id="mPrev">◀</button>
+        <input type="month" id="payMonth">
+        <button class="ghost" id="mNext">▶</button>
+        <span class="sp"></span>
+        <button class="ghost" id="payCsv">엑셀용 CSV 받기</button>
+      </div>
+      <div class="cards" id="payCards"></div>
+      <div class="panel"><div id="payTable"></div>
+        <p class="hint">기본급은 그 달에 근무한 날짜 기준, 주휴수당은 <b>주(월~일)의 일요일이 속한 달</b>에 넣어 계산해요.
+          야간(22~06시)·연장(하루 8시간·주 40시간 초과) 가산은 설정에서 '상시 5인 이상 사업장'을 켰을 때만 계산돼요.<br>
+          모든 금액은 입력한 근무 기록을 바탕으로 한 <b>참고용 계산</b>이에요. 4대보험 공제는 포함되지 않아요.</p>
+      </div>
+    </section>
+
+    <!-- 직원 -->
+    <section id="tab-staff" class="hidden">
+      <div class="panel">
+        <h2>직원 <span class="sp"></span><button class="ghost sm" id="stAdd">+ 직원 추가</button></h2>
+        <div id="staffList"></div>
+        <p class="hint">입력하면 바로 저장돼요. '기본 스케줄'에 요일별 근무시간을 적어 두면 근무표에서 [기본 스케줄로 채우기]로 한 번에 채울 수 있어요. (예: 09:00-15:00, 비우면 휴무)</p>
+      </div>
+    </section>
+
+    <!-- 설정 -->
+    <section id="tab-settings" class="hidden">
+      <div class="panel">
+        <h2>가게 정보</h2>
+        <div class="row2">
+          <label>가게 이름<input data-s="shop" maxlength="40"></label>
+          <label>급여 지급일 (명세서 표시용)<input data-s="payday" maxlength="30" placeholder="예: 매월 10일"></label>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>계산 기준</h2>
+        <label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-s="over5"> 상시 근로자 5인 이상 사업장 (야간·연장 가산수당 50% 계산)</label>
+        <label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-s="autoBreak"> 휴게시간 자동 입력 (4시간 이상 30분, 8시간 이상 1시간)</label>
+        <h2 style="margin-top:14px">연도별 최저시급</h2>
+        <div id="minWageBox" class="row2"></div>
+        <p class="hint">2026년 10,320원, 2027년 10,700원(고용노동부 고시)이 기본으로 들어가 있어요. 새해 최저임금이 고시되면 직접 추가하세요.</p>
+      </div>
+      <div class="panel">
+        <h2>데이터 백업</h2>
+        <p class="hint">데이터는 서버가 아니라 <b>지금 사용하는 이 브라우저에만</b> 저장돼요. 가끔 백업 파일을 받아 두세요.</p>
+        <div class="toolbar" style="margin-top:10px">
+          <button class="ghost" id="bExport">백업 파일 받기 (.json)</button>
+          <button class="ghost" id="bImport">백업 파일 불러오기</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+      <div class="panel">
+        <h2>라이선스</h2>
+        <p class="hint">라이선스 ID: <b id="licId"></b></p>
+        <div class="toolbar">
+          <button class="danger" id="bLogout">이 브라우저에서 라이선스 해제</button>
+          <button class="danger" id="bWipe">근무 기록 모두 삭제</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 근무 입력 -->
+<div id="shiftModal" class="modal hidden">
+  <div class="mcard">
+    <h2 id="sTitle">근무 추가</h2>
+    <div class="row2">
+      <label style="display:block;font-size:12px;color:#555">직원<select id="sStaff" style="display:block;width:100%;margin-top:3px"></select></label>
+      <label style="display:block;font-size:12px;color:#555">날짜<input type="date" id="sDate" style="display:block;width:100%;margin-top:3px"></label>
+      <label style="display:block;font-size:12px;color:#555">시작<input type="time" id="sStart" step="300" style="display:block;width:100%;margin-top:3px"></label>
+      <label style="display:block;font-size:12px;color:#555">종료<input type="time" id="sEnd" step="300" style="display:block;width:100%;margin-top:3px"></label>
+      <label style="display:block;font-size:12px;color:#555">휴게시간(분)<input type="number" id="sBreak" min="0" max="600" step="5" style="display:block;width:100%;margin-top:3px"></label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-top:18px"><input type="checkbox" id="sAbsent"> 결근 처리</label>
+    </div>
+    <label style="display:block;font-size:12px;color:#555;margin-top:8px">메모<input id="sMemo" maxlength="60" style="display:block;width:100%;margin-top:3px"></label>
+    <div id="sCalc"></div>
+    <div class="mbtns">
+      <button class="danger" id="sDel">삭제</button>
+      <span class="sp"></span>
+      <button class="ghost" id="sCancel">취소</button>
+      <button id="sSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 급여명세서 -->
+<div id="slipModal" class="modal hidden">
+  <div class="mcard">
+    <div class="sbar"><b style="align-self:center;color:var(--main)">급여명세서</b><span class="sp"></span><button id="slipPrint">인쇄 · PDF 저장</button><button class="ghost" id="slipClose">닫기</button></div>
+    <div class="slip" id="slipBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   1. 라이선스 검증 (Ed25519 서명 검증 — 공개키만 포함, 비밀키 없음)
+   ===================================================================== */
+const LS_LIC = "pr_license_v1", LS_DATA = "pr_data_v1", LS_REV = "pr_revoked_cache_v1";
+
+const P = 2n ** 255n - 19n;
+const Q = 2n ** 252n + 27742317777372353535851937790883648493n;
+const mod = (a, m = P) => { const r = a % m; return r >= 0n ? r : r + m; };
+function powm(b, e, m = P) { let r = 1n; b = mod(b, m); while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; }
+const inv = x => powm(x, P - 2n);
+const D = mod(-121665n * inv(121666n));
+const SQRT_M1 = powm(2n, (P - 1n) / 4n);
+function ptAdd(a, b) {
+  const A = mod((a[1] - a[0]) * (b[1] - b[0])), B = mod((a[1] + a[0]) * (b[1] + b[0]));
+  const C = mod(2n * a[3] * b[3] * D), DD = mod(2n * a[2] * b[2]);
+  const E = B - A, F = DD - C, G = DD + C, H = B + A;
+  return [mod(E * F), mod(G * H), mod(F * G), mod(E * H)];
+}
+function ptMul(s, pt) { let r = [0n, 1n, 1n, 0n]; while (s > 0n) { if (s & 1n) r = ptAdd(r, pt); pt = ptAdd(pt, pt); s >>= 1n; } return r; }
+function recoverX(y, sign) {
+  if (y >= P) return null;
+  const x2 = mod((y * y - 1n) * inv(D * y * y + 1n));
+  if (x2 === 0n) return sign ? null : 0n;
+  let x = powm(x2, (P + 3n) / 8n);
+  if (mod(x * x - x2) !== 0n) x = mod(x * SQRT_M1);
+  if (mod(x * x - x2) !== 0n) return null;
+  if (Number(x & 1n) !== sign) x = P - x;
+  return x;
+}
+const GY = mod(4n * inv(5n)), GX = recoverX(GY, 0), BASE = [GX, GY, 1n, mod(GX * GY)];
+function leInt(b) { let r = 0n; for (let i = b.length - 1; i >= 0; i--) r = (r << 8n) | BigInt(b[i]); return r; }
+function decompress(b) {
+  let y = leInt(b); const sign = Number(y >> 255n); y &= (1n << 255n) - 1n;
+  const x = recoverX(y, sign); return x === null ? null : [x, y, 1n, mod(x * y)];
+}
+function ptEq(a, b) { return mod(a[0] * b[2] - b[0] * a[2]) === 0n && mod(a[1] * b[2] - b[1] * a[2]) === 0n; }
+async function edVerify(pub, msg, sig) {
+  if (pub.length !== 32 || sig.length !== 64) return false;
+  const A = decompress(pub), R = decompress(sig.slice(0, 32));
+  if (!A || !R) return false;
+  const s = leInt(sig.slice(32)); if (s >= Q) return false;
+  const buf = new Uint8Array(64 + msg.length);
+  buf.set(sig.slice(0, 32), 0); buf.set(pub, 32); buf.set(msg, 64);
+  const h = mod(leInt(new Uint8Array(await crypto.subtle.digest("SHA-512", buf))), Q);
+  return ptEq(ptMul(s, BASE), ptAdd(R, ptMul(h, A)));
+}
+function b64uDec(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+  return Uint8Array.from(atob(s), c => c.charCodeAt(0));
+}
+function hexBytes(h) { const a = new Uint8Array(h.length / 2); for (let i = 0; i < a.length; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
+async function fetchRevoked() {
+  try {
+    const r = await fetch("revoked.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error();
+    const j = await r.json();
+    const list = Array.isArray(j.revoked) ? j.revoked.map(String) : [];
+    localStorage.setItem(LS_REV, JSON.stringify(list));
+    return list;
+  } catch (e) {
+    try { return JSON.parse(localStorage.getItem(LS_REV) || "[]"); } catch (_) { return []; }
+  }
+}
+async function checkLicense(key) {
+  key = (key || "").replace(/\s+/g, "");
+  const BAD = "라이선스 키 형식이 올바르지 않아요.";
+  const parts = key.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return { ok: false, msg: BAD };
+  let payload, sig;
+  try { payload = b64uDec(parts[0]); sig = b64uDec(parts[1]); } catch (e) { return { ok: false, msg: BAD }; }
+  if (!window.LICENSE_PUBLIC_KEY) return { ok: false, msg: "설정 파일(license-config.js)을 찾을 수 없어요." };
+  if (!window.crypto || !crypto.subtle) return { ok: false, msg: "https:// 주소로 접속해 주세요." };
+  let valid = false;
+  try { valid = await edVerify(hexBytes(window.LICENSE_PUBLIC_KEY), payload, sig); } catch (e) { valid = false; }
+  if (!valid) return { ok: false, msg: "유효하지 않은 라이선스 키예요." };
+  const id = new TextDecoder().decode(payload).split("|")[0];
+  const revoked = await fetchRevoked();
+  if (revoked.includes(id)) return { ok: false, msg: "사용이 중지된 라이선스예요. 판매자에게 문의해 주세요." };
+  return { ok: true, id, key };
+}
+
+const $ = id => document.getElementById(id);
+function showGate(msg) { $("app").classList.add("hidden"); $("gate").classList.remove("hidden"); $("gateMsg").textContent = msg || ""; }
+async function submitKey() {
+  $("keyBtn").disabled = true; $("gateMsg").style.color = "#777"; $("gateMsg").textContent = "확인 중…";
+  const r = await checkLicense($("keyInput").value);
+  $("keyBtn").disabled = false; $("gateMsg").style.color = "";
+  if (!r.ok) { $("gateMsg").textContent = r.msg; return; }
+  localStorage.setItem(LS_LIC, r.key);
+  startApp(r.id);
+}
+$("keyBtn").onclick = submitKey;
+$("keyInput").addEventListener("keydown", e => { if (e.key === "Enter") submitKey(); });
+async function boot() {
+  const k = localStorage.getItem(LS_LIC);
+  if (!k) return showGate("");
+  const r = await checkLicense(k);
+  if (r.ok) return startApp(r.id);
+  localStorage.removeItem(LS_LIC);
+  showGate(r.msg);
+}
+
+/* =====================================================================
+   2. 데이터 · 도우미
+   ===================================================================== */
+const DAY = 86400000, WD = ["일", "월", "화", "수", "목", "금", "토"];
+const COLORS = ["#2F5597", "#548235", "#C55A11", "#7030A0", "#1F9E89", "#BF9000", "#D93025", "#7F7F7F"];
+const dn = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / DAY; };
+const ds = n => new Date(n * DAY).toISOString().slice(0, 10);
+const todayN = () => { const t = new Date(); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAY; };
+const dow = n => new Date(n * DAY).getUTCDay();
+const monOf = n => n - (dow(n) + 6) % 7;
+const md = n => { const d = new Date(n * DAY); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
+const isTime = s => /^([01]\d|2[0-3]):[0-5]\d$/.test(s || "");
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const won = n => Math.round(n).toLocaleString("ko-KR");
+const hrs = m => { const h = Math.round(m / 6) / 10; return (Number.isInteger(h) ? h : h.toFixed(1)) + "h"; };
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return r ? `${h}시간 ${r}분` : `${h}시간`; };
+const num = v => { const n = parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(n) ? n : 0; };
+const autoBreak = dur => dur >= 480 ? 60 : dur >= 240 ? 30 : 0;
+
+let DB, weekMon = monOf(todayN()), editShift = null;
+
+function defaults() {
+  return {
+    settings: { shop: "예시 카페", payday: "매월 10일", over5: false, autoBreak: true, minWage: { 2025: 10030, 2026: 10320, 2027: 10700 } },
+    staff: [
+      { id: uid(), name: "김민지", wage: 10700, color: "#2F5597", tax: "없음", birth: "", phone: "", active: true, pat: ["", "09:00-15:00", "09:00-15:00", "09:00-15:00", "09:00-15:00", "09:00-15:00", ""] },
+      { id: uid(), name: "이준호", wage: 10800, color: "#548235", tax: "3.3", birth: "", phone: "", active: true, pat: ["10:00-20:00", "", "", "", "", "", "10:00-20:00"] },
+      { id: uid(), name: "박서연", wage: 11000, color: "#C55A11", tax: "없음", birth: "", phone: "", active: true, pat: ["", "18:00-23:00", "", "18:00-23:00", "", "18:00-23:00", ""] },
+    ],
+    shifts: [],
+  };
+}
+function parsePat(p) { const m = /^\s*([01]?\d|2[0-3]):([0-5]\d)\s*[-~]\s*([01]?\d|2[0-3]):([0-5]\d)\s*$/.exec(p || ""); if (!m) return null;
+  const f = (h, mi) => `${String(h).padStart(2, "0")}:${mi}`; return { s: f(m[1], m[2]), e: f(m[3], m[4]) }; }
+function shiftDur(s) { let d = toMin(s.e) - toMin(s.s); if (d <= 0) d += 1440; return d; }
+function mkShift(staffId, date, s, e) { const sh = { id: uid(), staff: staffId, date, s, e, b: 0, absent: false, memo: "" }; sh.b = DB.settings.autoBreak ? autoBreak(shiftDur(sh)) : 0; return sh; }
+function normalize(d) {
+  const def = defaults(), s = d.settings || {};
+  const out = { settings: { shop: String(s.shop ?? def.settings.shop), payday: String(s.payday ?? ""), over5: !!s.over5, autoBreak: s.autoBreak !== false, minWage: {} }, staff: [], shifts: [] };
+  const mw = s.minWage && typeof s.minWage === "object" ? s.minWage : def.settings.minWage;
+  Object.keys(mw).forEach(y => { if (/^\d{4}$/.test(y) && num(mw[y]) > 0) out.settings.minWage[y] = Math.round(num(mw[y])); });
+  out.staff = (Array.isArray(d.staff) ? d.staff : []).map((x, i) => ({ id: String(x.id || uid()), name: String(x.name || "이름 없음").slice(0, 30), wage: Math.max(0, Math.round(num(x.wage))),
+    color: /^#[0-9a-fA-F]{6}$/.test(x.color) ? x.color : COLORS[i % COLORS.length], tax: x.tax === "3.3" ? "3.3" : "없음", birth: String(x.birth || ""), phone: String(x.phone || ""),
+    active: x.active !== false, pat: Array.from({ length: 7 }, (_, k) => String((x.pat || [])[k] || "")) }));
+  const ids = new Set(out.staff.map(x => x.id));
+  out.shifts = (Array.isArray(d.shifts) ? d.shifts : []).filter(x => x && ids.has(String(x.staff)) && isDate(x.date) && isTime(x.s) && isTime(x.e))
+    .map(x => ({ id: String(x.id || uid()), staff: String(x.staff), date: x.date, s: x.s, e: x.e, b: Math.max(0, Math.round(num(x.b))), absent: !!x.absent, memo: String(x.memo || "") }));
+  return out;
+}
+function loadDB() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(LS_DATA)); } catch (e) { d = null; }
+  if (d && d.settings && Array.isArray(d.staff)) { DB = normalize(d); return; }
+  DB = defaults();
+  // 예시: 이번 달 1일 ~ 이번 주 일요일까지 기본 스케줄로 채움
+  const t = new Date(), first = Date.UTC(t.getFullYear(), t.getMonth(), 1) / DAY, last = monOf(todayN()) + 6;
+  for (let n = monOf(first); n <= last; n++) DB.staff.forEach(st => { const p = parsePat(st.pat[dow(n)]); if (p) DB.shifts.push(mkShift(st.id, ds(n), p.s, p.e)); });
+  const ab = DB.shifts.find(x => x.staff === DB.staff[0].id && x.date === ds(monOf(todayN()) - 5));
+  if (ab) { ab.absent = true; ab.memo = "개인 사정"; }
+  saveDB();
+}
+function saveDB() { try { localStorage.setItem(LS_DATA, JSON.stringify(DB)); } catch (e) { alert("브라우저 저장 공간이 부족해요. 백업 후 오래된 기록을 정리해 주세요."); } }
+const staffById = id => DB.staff.find(s => s.id === id);
+const minWageOf = year => { const ys = Object.keys(DB.settings.minWage).map(Number).filter(y => y <= year).sort((a, b) => b - a); return ys.length ? DB.settings.minWage[ys[0]] : 0; };
+
+/* =====================================================================
+   3. 계산
+   ===================================================================== */
+function shiftCalc(sh) {
+  const dur = shiftDur(sh), paid = sh.absent ? 0 : Math.max(0, dur - sh.b);
+  const S = toMin(sh.s), E = S + dur;
+  let night = 0; [[0, 360], [1320, 1800], [2760, 2880]].forEach(([a, b]) => { night += Math.max(0, Math.min(E, b) - Math.max(S, a)); });
+  night = sh.absent ? 0 : Math.min(night, paid);
+  return { dur, plan: Math.max(0, dur - sh.b), paid, night, ot: Math.max(0, paid - 480) };
+}
+function shiftsOf(staffId, from, to) { return DB.shifts.filter(x => x.staff === staffId && dn(x.date) >= from && dn(x.date) <= to).sort((a, b) => a.date.localeCompare(b.date) || a.s.localeCompare(b.s)); }
+function weekCalc(st, mon) {
+  const list = shiftsOf(st.id, mon, mon + 6);
+  let plan = 0, paid = 0, dailyOT = 0, absent = false;
+  list.forEach(sh => { const c = shiftCalc(sh); plan += c.plan; paid += c.paid; dailyOT += c.ot; if (sh.absent) absent = true; });
+  const eligible = plan >= 900 && !absent;
+  const holiday = eligible ? Math.round(Math.min(plan, 2400) / 2400 * 8 * st.wage) : 0;
+  const weekOT = DB.settings.over5 ? Math.max(0, paid - 2400 - dailyOT) : 0;
+  return { list, plan, paid, absent, eligible, holiday, weekOT, holHours: eligible ? Math.min(plan, 2400) / 2400 * 8 : 0 };
+}
+function payroll(st, ym) {
+  const [y, m] = ym.split("-").map(Number), from = Date.UTC(y, m - 1, 1) / DAY, to = Date.UTC(y, m, 1) / DAY - 1;
+  const shifts = shiftsOf(st.id, from, to);
+  let paid = 0, night = 0, ot = 0, days = 0, absentDays = 0;
+  shifts.forEach(sh => { const c = shiftCalc(sh); paid += c.paid; night += c.night; ot += c.ot; if (sh.absent) absentDays++; else days++; });
+  const weeks = []; let holiday = 0, weekOT = 0;
+  for (let mon = monOf(from); mon <= to; mon += 7) {
+    const sun = mon + 6; if (sun < from || sun > to) continue;
+    const w = weekCalc(st, mon); w.mon = mon; weeks.push(w); holiday += w.holiday; weekOT += w.weekOT;
+  }
+  const o5 = DB.settings.over5;
+  const base = Math.round(paid / 60 * st.wage);
+  const nightPay = o5 ? Math.round(night / 60 * st.wage * 0.5) : 0;
+  const otPay = o5 ? Math.round((ot + weekOT) / 60 * st.wage * 0.5) : 0;
+  const gross = base + holiday + nightPay + otPay;
+  const tax = st.tax === "3.3" ? Math.floor(gross * 0.03 / 10) * 10 : 0;
+  const local = st.tax === "3.3" ? Math.floor(tax * 0.1 / 10) * 10 : 0;
+  return { shifts, weeks, paid, night, ot: ot + weekOT, days, absentDays, base, holiday, nightPay, otPay, gross, tax, local, net: gross - tax - local, minWage: minWageOf(y) };
+}
+
+/* =====================================================================
+   4. 근무표
+   ===================================================================== */
+const activeStaff = () => DB.staff.filter(s => s.active);
+function renderGrid() {
+  const T = todayN(), days = Array.from({ length: 7 }, (_, i) => weekMon + i), stf = activeStaff();
+  const y = new Date(weekMon * DAY).getUTCFullYear();
+  $("wLabel").textContent = `${y}년 ${md(weekMon)} ~ ${md(weekMon + 6)}`;
+  $("gridTitle").textContent = `${DB.settings.shop} 근무표 (${y}년 ${md(weekMon)} ~ ${md(weekMon + 6)})`;
+  if (!stf.length) { $("gridBox").innerHTML = `<div class="panel empty">직원이 없어요. [직원] 탭에서 먼저 직원을 추가해 주세요.</div>`; return; }
+  let h = `<table class="grid"><colgroup><col class="c0">${days.map(() => "<col>").join("")}<col class="cw"></colgroup><thead><tr><th>직원</th>` +
+    days.map(n => `<th class="${dow(n) === 0 ? "sun" : dow(n) === 6 ? "sat" : ""} ${n === T ? "td" : ""}">${md(n)} (${WD[dow(n)]})</th>`).join("") + `<th>주 합계</th></tr></thead><tbody>`;
+  const dayTot = days.map(() => ({ cnt: 0, min: 0 })); let weekCost = 0;
+  stf.forEach(st => {
+    const mw = minWageOf(y);
+    h += `<tr><td class="who"><i style="background:${st.color}"></i>${esc(st.name)}<small>시급 ${won(st.wage)}원${st.wage < mw ? ` <span class="warn">최저시급 미달</span>` : ""}</small></td>`;
+    days.forEach((n, i) => {
+      const list = shiftsOf(st.id, n, n);
+      h += `<td class="cell" data-staff="${st.id}" data-date="${ds(n)}">` + list.map(sh => {
+        const c = shiftCalc(sh); if (!sh.absent) { dayTot[i].cnt++; dayTot[i].min += c.paid; }
+        return `<div class="chip ${sh.absent ? "absent" : ""}" data-shift="${sh.id}" style="background:${st.color}" title="${esc(sh.memo)}">${sh.s}~${sh.e}<br><small>${sh.absent ? "결근" : hrs(c.paid) + (sh.b ? ` · 휴게 ${sh.b}분` : "")}</small></div>`;
+      }).join("") + `<span class="add">＋</span></td>`;
+    });
+    const w = weekCalc(st, weekMon);
+    weekCost += Math.round(w.paid / 60 * st.wage) + w.holiday;
+    const badge = w.absent && w.plan >= 900 ? `<span class="badge x">주휴 X (결근)</span>` : w.eligible ? `<span class="badge ok">주휴 O ${won(w.holiday)}원</span>` : `<span class="badge no">주휴 없음</span>`;
+    h += `<td class="wk"><b>${hrs(w.paid)}</b>${w.plan !== w.paid ? `<br><small>소정 ${hrs(w.plan)}</small>` : ""}<br>${badge}</td></tr>`;
+  });
+  h += `</tbody><tfoot><tr><td>일 합계</td>${dayTot.map(t => `<td>${t.cnt}명 · ${hrs(t.min)}</td>`).join("")}<td>예상 ${won(weekCost)}원</td></tr></tfoot></table>`;
+  $("gridBox").innerHTML = h;
+}
+$("wPrev").onclick = () => { weekMon -= 7; renderGrid(); };
+$("wNext").onclick = () => { weekMon += 7; renderGrid(); };
+$("wToday").onclick = () => { weekMon = monOf(todayN()); renderGrid(); };
+$("wFill").onclick = () => {
+  let add = 0;
+  activeStaff().forEach(st => { for (let i = 0; i < 7; i++) { const n = weekMon + i, p = parsePat(st.pat[dow(n)]);
+    if (p && !shiftsOf(st.id, n, n).length) { DB.shifts.push(mkShift(st.id, ds(n), p.s, p.e)); add++; } } });
+  saveDB(); renderGrid(); alert(add ? `기본 스케줄로 근무 ${add}건을 채웠어요. (이미 근무가 있는 칸은 건너뜀)` : "채울 칸이 없어요. [직원] 탭에서 기본 스케줄을 입력해 주세요.");
+};
+$("wCopy").onclick = () => {
+  const prev = DB.shifts.filter(x => dn(x.date) >= weekMon - 7 && dn(x.date) < weekMon);
+  if (!prev.length) return alert("지난주 근무가 없어요.");
+  const cur = DB.shifts.filter(x => dn(x.date) >= weekMon && dn(x.date) <= weekMon + 6);
+  if (cur.length && !confirm(`이번 주 근무 ${cur.length}건을 지우고 지난주 근무 ${prev.length}건을 복사할까요?`)) return;
+  DB.shifts = DB.shifts.filter(x => !cur.includes(x));
+  prev.forEach(x => DB.shifts.push({ ...x, id: uid(), date: ds(dn(x.date) + 7), absent: false, memo: "" }));
+  saveDB(); renderGrid();
+};
+$("wClear").onclick = () => {
+  const cur = DB.shifts.filter(x => dn(x.date) >= weekMon && dn(x.date) <= weekMon + 6);
+  if (!cur.length || !confirm(`이번 주 근무 ${cur.length}건을 모두 지울까요?`)) return;
+  DB.shifts = DB.shifts.filter(x => !cur.includes(x)); saveDB(); renderGrid();
+};
+$("gridBox").addEventListener("click", e => {
+  const chip = e.target.closest("[data-shift]"); if (chip) return openShift(DB.shifts.find(x => x.id === chip.dataset.shift));
+  const cell = e.target.closest("td.cell"); if (cell) openShift(null, cell.dataset.staff, cell.dataset.date);
+});
+
+/* 근무 모달 */
+let breakTouched = false;
+function updCalc() {
+  const s = $("sStart").value, e = $("sEnd").value;
+  if (!isTime(s) || !isTime(e)) { $("sCalc").textContent = "시작·종료 시간을 입력해 주세요."; return; }
+  const sh = { s, e, b: Math.max(0, Math.round(num($("sBreak").value))), absent: $("sAbsent").checked };
+  const c = shiftCalc(sh);
+  $("sCalc").innerHTML = sh.absent ? `<span class="red">결근: 이 날은 급여에서 빠지고, 이 주 주휴수당이 발생하지 않아요.</span>`
+    : `근무 ${hm(c.paid)}${c.dur !== c.paid ? ` (휴게 ${sh.b}분 제외)` : ""}${toMin(e) <= toMin(s) ? " · 다음 날 종료" : ""}${c.night ? ` · 야간 ${hm(c.night)}` : ""}`;
+}
+function openShift(sh, staffId, date) {
+  editShift = sh || null; breakTouched = !!sh;
+  $("sStaff").innerHTML = activeStaff().map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+  const st = staffById(sh ? sh.staff : staffId); if (sh && !st.active) $("sStaff").innerHTML += `<option value="${st.id}">${esc(st.name)}</option>`;
+  $("sStaff").value = st.id;
+  $("sDate").value = sh ? sh.date : date;
+  let s = "09:00", e = "18:00";
+  if (sh) { s = sh.s; e = sh.e; } else { const p = parsePat(st.pat[dow(dn(date))]); const last = DB.shifts.filter(x => x.staff === st.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (p) { s = p.s; e = p.e; } else if (last) { s = last.s; e = last.e; } }
+  $("sStart").value = s; $("sEnd").value = e;
+  $("sBreak").value = sh ? sh.b : (DB.settings.autoBreak ? autoBreak(shiftDur({ s, e })) : 0);
+  $("sAbsent").checked = sh ? sh.absent : false; $("sMemo").value = sh ? sh.memo : "";
+  $("sTitle").textContent = sh ? "근무 수정" : "근무 추가"; $("sDel").classList.toggle("hidden", !sh);
+  updCalc(); $("shiftModal").classList.remove("hidden");
+}
+["sStart", "sEnd"].forEach(id => $(id).addEventListener("input", () => {
+  if (!breakTouched && DB.settings.autoBreak && isTime($("sStart").value) && isTime($("sEnd").value)) $("sBreak").value = autoBreak(shiftDur({ s: $("sStart").value, e: $("sEnd").value }));
+  updCalc(); }));
+$("sBreak").addEventListener("input", () => { breakTouched = true; updCalc(); });
+$("sAbsent").addEventListener("change", updCalc);
+const closeShift = () => { $("shiftModal").classList.add("hidden"); editShift = null; };
+$("sCancel").onclick = closeShift;
+$("shiftModal").addEventListener("mousedown", e => { if (e.target === $("shiftModal")) closeShift(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeShift(); $("slipModal").classList.add("hidden"); } });
+$("sSave").onclick = () => {
+  const s = $("sStart").value, e = $("sEnd").value, date = $("sDate").value;
+  if (!isDate(date)) return alert("날짜를 입력해 주세요.");
+  if (!isTime(s) || !isTime(e)) return alert("시작·종료 시간을 입력해 주세요.");
+  if (s === e) return alert("시작과 종료 시간이 같아요.");
+  const data = { staff: $("sStaff").value, date, s, e, b: Math.max(0, Math.round(num($("sBreak").value))), absent: $("sAbsent").checked, memo: $("sMemo").value.trim() };
+  if (data.b >= shiftDur(data)) return alert("휴게시간이 근무시간보다 길어요.");
+  if (editShift) Object.assign(editShift, data); else DB.shifts.push({ id: uid(), ...data });
+  saveDB(); closeShift(); renderGrid();
+};
+$("sDel").onclick = () => { if (!editShift || !confirm("이 근무를 삭제할까요?")) return; DB.shifts = DB.shifts.filter(x => x !== editShift); saveDB(); closeShift(); renderGrid(); };
+
+/* =====================================================================
+   5. 급여
+   ===================================================================== */
+const curYM = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`; };
+function shiftYM(ym, d) { const [y, m] = ym.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1 + d, 1)); return t.toISOString().slice(0, 7); }
+function renderPay() {
+  const ym = $("payMonth").value || curYM(); $("payMonth").value = ym;
+  const rows = DB.staff.map(st => ({ st, p: payroll(st, ym) })).filter(r => r.st.active || r.p.shifts.length);
+  const sum = k => rows.reduce((a, r) => a + r.p[k], 0);
+  $("payCards").innerHTML =
+    `<div class="card"><div class="l">총 지급액 (세전)</div><div class="v">${won(sum("gross"))}원</div></div>` +
+    `<div class="card"><div class="l">총 근무시간</div><div class="v">${hrs(sum("paid"))}</div></div>` +
+    `<div class="card"><div class="l">주휴수당 합계</div><div class="v">${won(sum("holiday"))}원</div></div>` +
+    `<div class="card"><div class="l">실지급액 합계</div><div class="v">${won(sum("net"))}원</div></div>`;
+  if (!rows.length) { $("payTable").innerHTML = `<div class="empty">이 달의 근무 기록이 없어요.</div>`; return; }
+  const o5 = DB.settings.over5;
+  $("payTable").innerHTML = `<table class="list"><tr><th>직원</th><th>시급</th><th>근무일</th><th>근무시간</th><th>기본급</th><th>주휴수당</th>${o5 ? "<th>야간·연장 가산</th>" : ""}<th>지급 합계</th><th>공제(3.3%)</th><th>실지급액</th><th></th></tr>` +
+    rows.map(({ st, p }) => `<tr><td><b>${esc(st.name)}</b>${!st.active ? " <small>(퇴사)</small>" : ""}${st.wage < p.minWage ? `<br><span class="warn">최저시급(${won(p.minWage)}원) 미달</span>` : ""}</td>
+      <td class="n">${won(st.wage)}</td><td class="n">${p.days}일${p.absentDays ? ` <small class="red">(결근 ${p.absentDays})</small>` : ""}</td><td class="n">${hrs(p.paid)}</td>
+      <td class="n">${won(p.base)}</td><td class="n">${won(p.holiday)}</td>${o5 ? `<td class="n">${won(p.nightPay + p.otPay)}</td>` : ""}<td class="n"><b>${won(p.gross)}</b></td>
+      <td class="n">${p.tax ? won(p.tax + p.local) : "-"}</td><td class="n"><b>${won(p.net)}</b></td><td><button class="ghost sm" data-slip="${st.id}">명세서</button></td></tr>`).join("") +
+    `<tr class="sum"><td colspan="3">합계</td><td class="n">${hrs(sum("paid"))}</td><td class="n">${won(sum("base"))}</td><td class="n">${won(sum("holiday"))}</td>${o5 ? `<td class="n">${won(sum("nightPay") + sum("otPay"))}</td>` : ""}
+      <td class="n">${won(sum("gross"))}</td><td class="n">${won(sum("tax") + sum("local"))}</td><td class="n">${won(sum("net"))}</td><td></td></tr></table>`;
+}
+$("payMonth").addEventListener("input", renderPay);
+$("mPrev").onclick = () => { $("payMonth").value = shiftYM($("payMonth").value || curYM(), -1); renderPay(); };
+$("mNext").onclick = () => { $("payMonth").value = shiftYM($("payMonth").value || curYM(), 1); renderPay(); };
+$("payTable").addEventListener("click", e => { const b = e.target.closest("[data-slip]"); if (b) openSlip(staffById(b.dataset.slip), $("payMonth").value); });
+function openSlip(st, ym) {
+  const p = payroll(st, ym), [y, m] = ym.split("-").map(Number), o5 = DB.settings.over5;
+  const row = (k, v, extra) => `<tr><th>${k}</th><td class="n">${v}</td><td>${extra || ""}</td></tr>`;
+  let h = `<h1>급여명세서</h1><div class="sub">${y}년 ${m}월분 · ${esc(DB.settings.shop)}</div>
+    <table><tr><th>성명</th><td>${esc(st.name)}</td><th>생년월일</th><td>${esc(st.birth) || "&nbsp;"}</td></tr>
+    <tr><th>시급</th><td>${won(st.wage)}원</td><th>지급일</th><td>${esc(DB.settings.payday) || "&nbsp;"}</td></tr></table>
+    <h3>지급 내역</h3><table><tr><th style="width:150px">항목</th><th style="width:140px;text-align:right">금액(원)</th><th>계산 방법</th></tr>
+    ${row("기본급", won(p.base), `근무 ${hm(p.paid)} × ${won(st.wage)}원`)}
+    ${row("주휴수당", won(p.holiday), p.weeks.filter(w => w.eligible).map(w => `${md(w.mon)}주 ${(Math.round(w.holHours * 100) / 100)}시간 × ${won(st.wage)}원`).join("<br>") || "해당 없음")}
+    ${o5 ? row("야간근로 가산", won(p.nightPay), `야간 ${hm(p.night)} × ${won(st.wage)}원 × 0.5`) + row("연장근로 가산", won(p.otPay), `연장 ${hm(p.ot)} × ${won(st.wage)}원 × 0.5`) : ""}
+    <tr class="tot"><th>지급 합계</th><td class="n">${won(p.gross)}</td><td></td></tr></table>
+    <h3>공제 내역</h3><table><tr><th style="width:150px">항목</th><th style="width:140px;text-align:right">금액(원)</th><th>계산 방법</th></tr>
+    ${st.tax === "3.3" ? row("소득세", won(p.tax), "지급 합계 × 3%") + row("지방소득세", won(p.local), "소득세 × 10%") : row("공제", "0", "공제 없음")}
+    <tr class="tot"><th>공제 합계</th><td class="n">${won(p.tax + p.local)}</td><td></td></tr></table>
+    <table><tr class="tot net"><th style="width:150px">실지급액</th><td class="n" style="width:140px">${won(p.net)}</td><td></td></tr></table>
+    <h3>주별 주휴수당</h3><table><tr><th>주(월~일)</th><th>소정근로시간</th><th>결근</th><th>주휴수당</th></tr>
+    ${p.weeks.filter(w => w.plan > 0).map(w => `<tr><td>${md(w.mon)} ~ ${md(w.mon + 6)}</td><td class="n">${hm(w.plan)}</td><td>${w.absent ? "있음" : "없음"}</td><td class="n">${w.eligible ? won(w.holiday) + "원" : "-"}</td></tr>`).join("") || `<tr><td colspan="4">해당 주 없음</td></tr>`}</table>
+    <h3>근무 내역</h3><table><tr><th>날짜</th><th>시간</th><th>휴게</th><th>근무시간</th><th>비고</th></tr>
+    ${p.shifts.map(sh => { const c = shiftCalc(sh); return `<tr><td>${sh.date.slice(5).replace("-", "/")} (${WD[dow(dn(sh.date))]})</td><td>${sh.s} ~ ${sh.e}</td><td>${sh.b}분</td><td class="n">${sh.absent ? "결근" : hm(c.paid)}</td><td>${esc(sh.memo)}</td></tr>`; }).join("") || `<tr><td colspan="5">근무 기록 없음</td></tr>`}</table>
+    <div class="foot">※ 이 명세서는 입력된 근무 기록을 바탕으로 계산한 자료예요. 주휴수당 = (주 소정근로시간 ÷ 40시간) × 8시간 × 시급 (주 15시간 이상, 결근 없는 주).<br>
+    ※ 4대보험 등 기타 공제는 포함되어 있지 않아요.</div>`;
+  $("slipBody").innerHTML = h; $("slipModal").classList.remove("hidden");
+  $("slipModal").dataset.name = `급여명세서_${st.name}_${y}년${m}월`;
+}
+$("slipClose").onclick = () => $("slipModal").classList.add("hidden");
+$("slipModal").addEventListener("mousedown", e => { if (e.target === $("slipModal")) $("slipModal").classList.add("hidden"); });
+let oldTitle = document.title;
+function doPrint(mode, title) {
+  document.body.dataset.print = mode;
+  $("pageStyle").textContent = mode === "grid" ? "@page { size: A4 landscape; margin: 10mm; }" : "@page { size: A4; margin: 14mm; }";
+  oldTitle = document.title; if (title) document.title = title.replace(/[\\/:*?"<>|]/g, "");
+  window.print();
+}
+window.addEventListener("afterprint", () => { document.title = oldTitle; delete document.body.dataset.print; });
+$("wPrint").onclick = () => doPrint("grid", `근무표_${ds(weekMon)}`);
+$("slipPrint").onclick = () => doPrint("slip", $("slipModal").dataset.name);
+function download(name, text, type) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("payCsv").onclick = () => {
+  const ym = $("payMonth").value || curYM(), q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
+  const rows = [["직원", "시급", "근무일", "근무시간(h)", "기본급", "주휴수당", "야간가산", "연장가산", "지급합계", "소득세", "지방소득세", "실지급액"]].concat(
+    DB.staff.map(st => ({ st, p: payroll(st, ym) })).filter(r => r.st.active || r.p.shifts.length)
+      .map(({ st, p }) => [st.name, st.wage, p.days, Math.round(p.paid / 6) / 10, p.base, p.holiday, p.nightPay, p.otPay, p.gross, p.tax, p.local, p.net]));
+  download(`급여_${ym}.csv`, "﻿" + rows.map(r => r.map(q).join(",")).join("\r\n"), "text/csv");
+};
+
+/* =====================================================================
+   6. 직원
+   ===================================================================== */
+function renderStaff() {
+  const y = new Date().getFullYear(), mw = minWageOf(y);
+  $("staffList").innerHTML = DB.staff.length ? DB.staff.map((s, i) => `<div class="srow" data-si="${i}">
+    <div class="top">
+      <label>이름<input data-sf="name" value="${esc(s.name)}" maxlength="30"></label>
+      <label>시급(원)${s.wage < mw ? ` <span class="warn">최저 ${won(mw)}원 미달</span>` : ""}<input data-sf="wage" type="number" min="0" step="10" value="${s.wage}"></label>
+      <label>공제<select data-sf="tax"><option value="없음"${s.tax === "없음" ? " selected" : ""}>없음</option><option value="3.3"${s.tax === "3.3" ? " selected" : ""}>3.3% (사업소득)</option></select></label>
+      <label>생년월일(명세서용)<input data-sf="birth" value="${esc(s.birth)}" maxlength="12" placeholder="예: 2003-05-01"></label>
+      <label>연락처<input data-sf="phone" value="${esc(s.phone)}" maxlength="20"></label>
+      <label>색상<input data-sf="color" type="color" value="${s.color}"></label>
+      <div style="padding-bottom:8px;white-space:nowrap"><label style="display:inline-flex;gap:4px;align-items:center;margin:0 6px 0 0"><input type="checkbox" data-sf="active"${s.active ? "" : " checked"}> 퇴사</label><button class="danger sm" data-sdel="${i}">삭제</button></div>
+    </div>
+    <div class="pat">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label>${WD[d]}요일<input data-pd="${d}" value="${esc(s.pat[d])}" placeholder="휴무" maxlength="11"></label>`).join("")}</div>
+  </div>`).join("") : `<div class="empty">직원이 없어요.</div>`;
+}
+$("staffList").addEventListener("input", e => {
+  const el = e.target, row = el.closest(".srow"); if (!row) return; const s = DB.staff[+row.dataset.si];
+  if (el.dataset.sf) { const k = el.dataset.sf; s[k] = k === "wage" ? Math.max(0, Math.round(num(el.value))) : k === "active" ? !el.checked : el.value; }
+  else if (el.dataset.pd) s.pat[+el.dataset.pd] = el.value;
+  saveDB();
+});
+$("staffList").addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.pd && el.value.trim() && !parsePat(el.value)) { alert("기본 스케줄은 09:00-15:00 처럼 입력해 주세요."); el.focus(); }
+  if (el.dataset.sf === "wage") renderStaff();
+});
+$("staffList").addEventListener("click", e => {
+  const b = e.target.closest("[data-sdel]"); if (!b) return; const s = DB.staff[+b.dataset.sdel];
+  const n = DB.shifts.filter(x => x.staff === s.id).length;
+  if (!confirm(`'${s.name}' 직원과 근무 기록 ${n}건을 삭제할까요? 되돌릴 수 없어요.\n(기록을 남기려면 삭제 대신 '퇴사'를 체크하세요)`)) return;
+  DB.staff.splice(+b.dataset.sdel, 1); DB.shifts = DB.shifts.filter(x => x.staff !== s.id); saveDB(); renderStaff();
+});
+$("stAdd").onclick = () => {
+  const y = new Date().getFullYear();
+  DB.staff.push({ id: uid(), name: "새 직원", wage: minWageOf(y), color: COLORS[DB.staff.length % COLORS.length], tax: "없음", birth: "", phone: "", active: true, pat: ["", "", "", "", "", "", ""] });
+  saveDB(); renderStaff(); const r = $("staffList").querySelectorAll(".srow"); const inp = r[r.length - 1].querySelector("input"); inp.focus(); inp.select();
+};
+
+/* =====================================================================
+   7. 설정
+   ===================================================================== */
+function renderSettings() {
+  document.querySelectorAll("[data-s]").forEach(el => { const v = DB.settings[el.dataset.s]; if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? ""; });
+  const ys = Object.keys(DB.settings.minWage).sort();
+  $("minWageBox").innerHTML = ys.map(y => `<label>${y}년<input type="number" data-mw="${y}" value="${DB.settings.minWage[y]}" step="10"></label>`).join("") +
+    `<label>연도 추가<input type="number" id="mwNew" placeholder="예: ${+ys[ys.length - 1] + 1}" min="2020" max="2100"></label>`;
+}
+$("tab-settings").addEventListener("input", e => {
+  const el = e.target;
+  if (el.dataset.s) { DB.settings[el.dataset.s] = el.type === "checkbox" ? el.checked : el.value; if (el.dataset.s === "shop") $("hTitle").textContent = `${el.value || "알바"} 근무표 · 급여 계산기`; saveDB(); }
+  if (el.dataset.mw) { const v = Math.round(num(el.value)); if (v > 0) { DB.settings.minWage[el.dataset.mw] = v; saveDB(); } }
+});
+$("tab-settings").addEventListener("change", e => {
+  if (e.target.id === "mwNew") { const y = Math.round(num(e.target.value)); if (y >= 2020 && y <= 2100 && !DB.settings.minWage[y]) { DB.settings.minWage[y] = minWageOf(y); saveDB(); renderSettings(); } }
+});
+const stamp8 = () => ds(todayN()).replace(/-/g, "");
+$("bExport").onclick = () => download(`근무표급여_백업_${stamp8()}.json`, JSON.stringify(DB), "application/json");
+$("bImport").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!d || !d.settings || !Array.isArray(d.staff)) throw new Error();
+    const n = normalize(d);
+    if (!confirm(`백업 파일의 직원 ${n.staff.length}명, 근무 기록 ${n.shifts.length}건으로 현재 데이터를 바꿀까요?`)) return;
+    DB = n; saveDB(); renderSettings(); alert("불러왔어요.");
+  } catch (err) { alert("올바른 백업 파일이 아니에요."); }
+};
+$("bLogout").onclick = () => { if (confirm("이 브라우저에서 라이선스를 해제할까요? (데이터는 남아 있어요)")) { localStorage.removeItem(LS_LIC); location.reload(); } };
+$("bWipe").onclick = () => { if (!confirm(`근무 기록 ${DB.shifts.length}건을 모두 삭제할까요? 되돌릴 수 없어요. (직원 정보는 남아요)`)) return; DB.shifts = []; saveDB(); alert("삭제했어요."); };
+
+/* =====================================================================
+   8. 탭 · 시작
+   ===================================================================== */
+let TAB = "grid";
+function showTab(name) {
+  TAB = name;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  ["grid", "pay", "staff", "settings"].forEach(n => $("tab-" + n).classList.toggle("hidden", n !== name));
+  if (name === "grid") renderGrid();
+  if (name === "pay") renderPay();
+  if (name === "staff") renderStaff();
+  if (name === "settings") renderSettings();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function startApp(id) {
+  $("gate").classList.add("hidden"); $("app").classList.remove("hidden");
+  $("licId").textContent = id;
+  loadDB(); $("hTitle").textContent = `${DB.settings.shop || "알바"} 근무표 · 급여 계산기`;
+  $("payMonth").value = curYM();
+  showTab("grid");
+}
+boot();
+</script>
+</body>
+</html>
